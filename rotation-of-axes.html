@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rotation of Axes and the Rotation Matrix · MANE 1010</title>
+<meta name="description" content="Rotate a Cartesian coordinate system in 2D or 3D, about x, y, z or any axis you choose, and see the rotation matrix R (direction cosines) and how the components of a vector change: v' = R v.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: drafting sheet, as the other MANE 1010 models. Header; the figure with its controls; then Q and the components. */
+:root{
+  --paper:#f7f9fb; --sheet:#ffffff; --ink:#18232e; --muted:#5a6876; --rule:#d8e0e7;
+  --grid:rgba(47,111,159,.07); --link:#2f6f9f; --link-ink:#ffffff;
+  --fig-bg:#fbfcfd; --axis:#18232e; --axisp:#2f6f9f; --vec:#b3102b; --vecp:#d46a1f; --raxis:#7a4fb0; --hl:#e0a400; --faint:#aab4be;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11171d; --sheet:#182029; --ink:#e4eaf0; --muted:#9aa8b5; --rule:#2c3946;
+    --grid:rgba(120,170,210,.06); --link:#7fb6e0; --link-ink:#0f161c;
+    --fig-bg:#141b22; --axis:#e4eaf0; --axisp:#7fb6e0; --vec:#ff6b7d; --vecp:#f0a35e; --raxis:#c9a2ff; --hl:#ffd24d; --faint:#4b5866;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11171d; --sheet:#182029; --ink:#e4eaf0; --muted:#9aa8b5; --rule:#2c3946;
+  --grid:rgba(120,170,210,.06); --link:#7fb6e0; --link-ink:#0f161c;
+  --fig-bg:#141b22; --axis:#e4eaf0; --axisp:#7fb6e0; --vec:#ff6b7d; --vecp:#f0a35e; --raxis:#c9a2ff; --hl:#ffd24d; --faint:#4b5866;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;color:var(--ink);font:16px/1.6 var(--body);background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));padding-block:28px 40px}
+a{color:var(--link)}
+.home{font:500 14px var(--mono);letter-spacing:.04em;text-decoration:none}
+.home:hover{text-decoration:underline}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 18px}
+header{display:grid;gap:8px;padding:18px 0 22px;border-bottom:2px solid var(--ink)}
+h1{margin:0;font:700 clamp(30px,5vw,46px)/1.08 var(--display);text-wrap:balance}
+.lede{margin:0;max-width:78ch;color:var(--muted)}
+sub,sup{font-size:.72em}
+
+.sim{margin-top:28px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px 18px 18px}
+.figwrap{position:relative}
+canvas{display:block;width:100%;height:clamp(360px,54vw,520px);background:var(--fig-bg);border:1px solid var(--rule);border-radius:6px;touch-action:none}
+canvas.drag{cursor:grab} canvas.drag:active{cursor:grabbing}
+.figkey{position:absolute;left:10px;top:8px;display:grid;gap:2px;font-size:13px;color:var(--muted);pointer-events:none;background:color-mix(in srgb,var(--fig-bg) 85%,transparent);padding:4px 8px;border-radius:4px}
+.figkey i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:7px}
+.hint{position:absolute;right:10px;bottom:8px;font-size:12.5px;color:var(--muted);pointer-events:none}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;margin-top:16px}
+.ctl > label,.ctl > .lab{display:flex;justify-content:space-between;gap:8px;font-size:14.5px;color:var(--muted);margin-bottom:4px}
+.ctl output{color:var(--ink);font:500 14px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl input[type=range]{width:100%;accent-color:var(--link)}
+.seg{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--rule);border-radius:6px;overflow:hidden;width:fit-content;max-width:100%}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;padding:6px 13px;font:600 14px var(--body);cursor:pointer;border-right:1px solid var(--rule);color:var(--ink)}
+.seg label:last-child span{border-right:0}
+.seg input:checked + span{background:var(--link);color:var(--link-ink)}
+.seg input:focus-visible + span{outline:2px solid var(--link);outline-offset:-2px}
+.trip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trip label{display:grid;gap:2px;font:500 13px var(--mono);color:var(--muted)}
+.num{width:100%;font:500 14.5px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--sheet);color:var(--ink)}
+.num:focus-visible,button:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+.num.out{display:block;background:transparent;border-style:dashed;color:var(--axisp)}
+.small{font-size:13px;color:var(--muted);margin:4px 0 0}
+.ticks{position:relative;height:26px;margin:0 0 2px}
+.ticks i{position:absolute;top:0;width:1px;height:6px;background:var(--muted)}
+.ticks i.major{height:9px;width:1.5px}
+.ticks b{position:absolute;top:10px;transform:translateX(-50%);font:500 11.5px var(--mono);color:var(--muted);font-weight:500;white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:16px;align-items:center}
+button{font:600 14.5px var(--body);border-radius:6px;padding:8px 15px;cursor:pointer;border:1px solid var(--rule);background:var(--sheet);color:var(--ink)}
+button:hover{border-color:var(--link)}
+button.primary{background:var(--link);border-color:var(--link);color:var(--link-ink)}
+.check{display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--muted);cursor:pointer}
+.check input{accent-color:var(--link);width:16px;height:16px;margin:0}
+
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:20px}
+.panel{border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-width:0}
+.panel h2{margin:0 0 8px;font:600 15px/1.3 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mat{border-collapse:collapse;font:500 14.5px var(--mono);font-variant-numeric:tabular-nums}
+.mat th{font:500 13px var(--mono);color:var(--muted);padding:2px 8px;text-align:center}
+.mat td{padding:4px 10px;text-align:right;border-radius:4px}
+.mat td.q{cursor:default}
+.q{border-radius:3px;padding:0 2px;cursor:default}
+.q:hover,.q.on,.mat td.q:hover,.mat td.q.on{background:color-mix(in srgb,var(--hl) 28%,transparent)}
+.brk{border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
+.eq{font:500 14px/1.8 var(--mono);font-variant-numeric:tabular-nums;overflow-x:auto}
+.mv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:500 14.5px var(--mono)}
+.col{display:grid;gap:2px;padding:4px 8px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.cosnote{font-size:13.5px;color:var(--muted);margin:8px 0 0;min-height:2.6em}
+.why{margin-top:24px}
+.why h2{font:600 16px/1.3 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.why ol{margin:0;padding-left:22px;display:grid;gap:4px;max-width:90ch}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--rule);color:var(--muted);font-size:13.5px}
+@media (max-width:560px){ .figkey{font-size:12px} .hint{display:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="crumbs" aria-label="Course and group"><a class="home" href="./">← MANE 1010</a><a class="home" href="https://yunfengshi.github.io/ShiGroup/">Shi Group</a></nav>
+  <header>
+    <h1>Rotation of Axes and the Rotation Matrix</h1>
+    <p class="lede">The same vector <b>v</b> has different components in two Cartesian systems. Rotate a new system x′y′z′ away from xyz, about x, y, z or any axis you choose, and see how the rotation matrix R converts the components: <b>v′</b> = R<b>v</b>. Each entry R<sub>ij</sub> is a direction cosine, the cosine of the angle between the new axis x′<sub>i</sub> and the old axis x<sub>j</sub>.</p>
+  </header>
+
+  <section class="sim">
+    <div class="figwrap">
+      <canvas id="fig" aria-label="The old axes x, y, z, the rotated axes x′, y′, z′, the rotation axis and the vector v"></canvas>
+      <div class="figkey" id="figkey"></div>
+      <div class="hint" id="hint">drag to turn the view</div>
+    </div>
+
+    <div class="controls">
+      <div class="ctl">
+        <div class="lab">Space</div>
+        <div class="seg" role="radiogroup" aria-label="2D or 3D">
+          <label><input type="radio" name="dim" value="2"><span>2D</span></label>
+          <label><input type="radio" name="dim" value="3" checked><span>3D</span></label>
+        </div>
+        <p class="small" id="dimnote"></p>
+        <div class="lab" style="margin-top:14px">Highlight one set of axes</div>
+        <div class="seg" role="radiogroup" aria-label="Highlight a set of axes">
+          <label><input type="radio" name="fade" value="none" checked><span>neither</span></label>
+          <label><input type="radio" name="fade" value="new"><span id="fadeOld">xyz</span></label>
+          <label><input type="radio" name="fade" value="old"><span id="fadeNew">x′y′z′</span></label>
+        </div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="box"> <span id="boxlab">box of v's components along the highlighted axes</span></label>
+      </div>
+      <div class="ctl" id="axisCtl">
+        <div class="lab">Rotation axis</div>
+        <div class="seg" role="radiogroup" aria-label="Rotation axis">
+          <label><input type="radio" name="ax" value="x"><span>x</span></label>
+          <label><input type="radio" name="ax" value="y"><span>y</span></label>
+          <label><input type="radio" name="ax" value="z" checked><span>z</span></label>
+          <label><input type="radio" name="ax" value="n"><span>any axis n</span></label>
+        </div>
+        <div class="trip" id="nIn" hidden style="margin-top:8px">
+          <label><span>n<sub>x</sub></span><input class="num" id="n1" type="number" step="0.1" value="1"></label>
+          <label><span>n<sub>y</sub></span><input class="num" id="n2" type="number" step="0.1" value="1"></label>
+          <label><span>n<sub>z</sub></span><input class="num" id="n3" type="number" step="0.1" value="1"></label>
+        </div>
+        <p class="small" id="nnote"></p>
+      </div>
+      <div class="ctl">
+        <label for="th"><span>Rotation angle θ (right-hand rule)</span> <output id="thv"></output></label>
+        <input type="range" id="th" min="-180" max="180" step="1" value="30">
+        <div class="ticks" id="ticks" aria-hidden="true"></div>
+        <div class="actions" style="margin-top:6px">
+          <button id="zero" type="button">Back to zero</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <div class="lab" id="vlab">Vector v (components in xyz)</div>
+        <div class="trip">
+          <label><span>v<sub>x</sub></span><input class="num" id="v1" type="number" step="0.5" value="3"></label>
+          <label><span>v<sub>y</sub></span><input class="num" id="v2" type="number" step="0.5" value="2"></label>
+          <label id="v3lab"><span>v<sub>z</sub></span><input class="num" id="v3" type="number" step="0.5" value="1"></label>
+        </div>
+        <div class="lab" id="vplab" style="margin-top:10px">Vector v (components in x′y′z′)</div>
+        <div class="trip">
+          <label><span>v′<sub>x</sub></span><output class="num out" id="w1"></output></label>
+          <label><span>v′<sub>y</sub></span><output class="num out" id="w2"></output></label>
+          <label id="w3lab"><span>v′<sub>z</sub></span><output class="num out" id="w3"></output></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px">
+      <h2>Components in the new axes: v′ = R v</h2>
+      <div class="eq" id="rsym"></div>
+      <div id="rnum" style="margin-top:10px"></div>
+      <div id="prod" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <footer>MANE 1010 · Essence of Engineering Mechanics · Rensselaer Polytechnic Institute</footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const st = { dim: 3, ax: 'z', th: 30, n: [1, 1, 1], v: [3, 2, 1], what: 'axes', proj: true, hl: null, fade: 'none', box: false };
+  const cam = { az: -0.95, el: 0.42 };          // 3D view direction (azimuth, elevation)
+  let animT = null;                              // fraction of θ shown during an animation
+
+  // ---------- rotation ----------
+  const unit = n => { const L = Math.hypot(...n); return L > 1e-12 ? n.map(c => c / L) : null; };
+  function axisVec() {
+    if (st.dim === 2) return [0, 0, 1];
+    return st.ax === 'x' ? [1, 0, 0] : st.ax === 'y' ? [0, 1, 0] : st.ax === 'z' ? [0, 0, 1] : unit(st.n);
+  }
+  // Rodrigues: R turns a vector by angle t about unit axis n (right-hand rule); rows of Q = R^T are the new axes
+  function rot(n, t) {
+    const c = Math.cos(t), s = Math.sin(t), C = 1 - c, [x, y, z] = n;
+    return [[c + x * x * C, x * y * C - z * s, x * z * C + y * s],
+            [y * x * C + z * s, c + y * y * C, y * z * C - x * s],
+            [z * x * C - y * s, z * y * C + x * s, c + z * z * C]];
+  }
+  const T = M => M[0].map((_, j) => M.map(r => r[j]));
+  const mul = (M, v) => M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  const mm = (A, B) => A.map(r => B[0].map((_, j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+  const det = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+  function state() {
+    const n = axisVec(), frac = animT == null ? 1 : animT, t = st.th * Math.PI / 180 * frac;
+    if (!n) return null;
+    const R = rot(n, t), Q = T(R), v = st.dim === 2 ? [st.v[0], st.v[1], 0] : st.v.slice();
+    return { n, t, R, Q, v, vp: mul(Q, v), vnew: mul(R, v) };
+  }
+
+  // ---------- drawing ----------
+  const cv = $('fig'), ctx = cv.getContext('2d');
+  let C = {};
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement), g = k => cs.getPropertyValue(k).trim();
+    C = { ink: g('--ink'), muted: g('--muted'), axis: g('--axis'), axisp: g('--axisp'), vec: g('--vec'), vecp: g('--vecp'), raxis: g('--raxis'), hl: g('--hl'), faint: g('--faint'), bg: g('--fig-bg') };
+  }
+  let W = 0, H = 0, dpr = 1;
+  function fit() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); draw();
+  }
+  // projection: 2D is a plain x-y drawing; 3D is an orthographic view from (az, el), z up
+  let S = 1, OX = 0, OY = 0;
+  function P(p) {
+    if (st.dim === 2) return [OX + S * p[0], OY - S * p[1], 0];
+    const ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
+    const xr = -sa * p[0] + ca * p[1], yu = -se * ca * p[0] - se * sa * p[1] + ce * p[2], d = ce * ca * p[0] + ce * sa * p[1] + se * p[2];
+    return [OX + S * xr, OY - S * yu, d];
+  }
+  function arrow(a, b, col, w, dash, head = true) {
+    const A = P(a), B = P(b);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.setLineDash([]);
+    if (!head) return;
+    const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); if (L < 6) return;
+    const ux = dx / L, uy = dy / L, h = 7 + w * 2.2, k = 0.42;
+    ctx.beginPath(); ctx.moveTo(B[0], B[1]); ctx.lineTo(B[0] - h * ux + h * k * uy, B[1] - h * uy - h * k * ux); ctx.lineTo(B[0] - h * ux - h * k * uy, B[1] - h * uy + h * k * ux); ctx.closePath(); ctx.fill();
+  }
+  function label(p, txt, col, dx = 0, dy = 0, font) {
+    const A = P(p); ctx.fillStyle = col; ctx.font = font || '600 15px IBM Plex Sans, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, A[0] + dx, A[1] + dy);
+  }
+  const add = (a, b) => a.map((c, i) => c + b[i]), sc = (a, k) => a.map(c => c * k), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // arc from direction a to direction b (both unit), radius r
+  function arc(a, b, r, col, w) {
+    const ang = Math.acos(Math.max(-1, Math.min(1, dot(a, b)))); if (ang < 1e-3) return null;
+    let perp = add(b, sc(a, -dot(a, b))); const L = Math.hypot(...perp); if (L < 1e-9) return null; perp = sc(perp, 1 / L);
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+    for (let k = 0; k <= 40; k++) { const u = ang * k / 40, p = add(sc(a, r * Math.cos(u)), sc(perp, r * Math.sin(u))), A = P(p); k ? ctx.lineTo(A[0], A[1]) : ctx.moveTo(A[0], A[1]); }
+    ctx.stroke();
+    const u = ang / 2; return add(sc(a, r * 1.18 * Math.cos(u)), sc(perp, r * 1.18 * Math.sin(u)));
+  }
+  function draw() {
+    if (!W) return;
+    const s = state();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (!s) { ctx.fillStyle = C.muted; ctx.font = '15px IBM Plex Sans, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('The rotation axis n cannot be zero.', W / 2, H / 2); return; }
+    const vlen = Math.hypot(...s.v), Lax = Math.max(4, vlen * 1.15);
+    S = Math.min(W, H) * (st.dim === 2 ? 0.40 : 0.36) / Lax; OX = W / 2; OY = H / 2 + (st.dim === 2 ? 0 : H * 0.04);
+    if (st.dim === 2 && W > 700) OX = W * 0.5;
+    const E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], names = ['x', 'y', 'z'], nax = st.dim === 2 ? 2 : 3;
+    const turnAxes = st.what === 'axes';
+    const Ep = turnAxes ? s.Q : E;                     // rows: the axes the components are taken in, after the turn
+    // 2D: light grid
+    if (st.dim === 2) {
+      ctx.strokeStyle = C.faint; ctx.lineWidth = 0.6; ctx.globalAlpha = 0.5;
+      const m = Math.ceil(Math.max(W, H) / S / 2) + 1;
+      for (let k = -m; k <= m; k++) { let A = P([k, -m, 0]), B = P([k, m, 0]); ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); A = P([-m, k, 0]); B = P([m, k, 0]); ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+    // rotation axis (3D)
+    if (st.dim === 3) {
+      arrow(sc(s.n, -Lax * 1.2), sc(s.n, Lax * 1.25), C.raxis, 1.6, [6, 5]);
+      label(sc(s.n, Lax * 1.36), 'n', C.raxis, 12, 12, 'italic 700 15px IBM Plex Sans, sans-serif');
+    }
+    // old axes
+    const FADE = 0.14;
+    ctx.globalAlpha = st.fade === 'old' ? FADE : 1;
+    for (let i = 0; i < nax; i++) {
+      arrow(sc(E[i], -Lax * 0.35), sc(E[i], Lax), C.axis, 1.8, null);
+      label(sc(E[i], Lax * 1.09), names[i], C.axis);
+    }
+    // new axes
+    ctx.globalAlpha = st.fade === 'new' ? FADE : 1;
+    if (turnAxes) for (let i = 0; i < nax; i++) {
+      const e = s.Q[i];
+      arrow(sc(e, -Lax * 0.35), sc(e, Lax * 0.95), C.axisp, 2.4, null);
+      label(sc(e, Lax * 1.04), names[i] + '′', C.axisp, 10, -2);
+    }
+    ctx.globalAlpha = 1;
+    // the angle θ: arc around the rotation axis, from an old axis to its new position
+    {
+      const n = s.n; let ref = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      if (st.dim === 2) ref = [1, 0, 0];
+      let u = add(ref, sc(n, -dot(ref, n))); u = sc(u, 1 / Math.hypot(...u));
+      const w = cross(n, u), r = Lax * 0.28, t = s.t, c0 = sc(n, st.dim === 2 ? 0 : Lax * 0.0);
+      ctx.strokeStyle = C.raxis; ctx.lineWidth = 2; ctx.beginPath();
+      const N = 40;
+      for (let k = 0; k <= N; k++) { const a = t * k / N, p = add(c0, add(sc(u, r * Math.cos(a)), sc(w, r * Math.sin(a)))), A = P(p); k ? ctx.lineTo(A[0], A[1]) : ctx.moveTo(A[0], A[1]); }
+      ctx.stroke();
+      if (Math.abs(t) > 0.05) {
+        const a = t, p1 = add(c0, add(sc(u, r * Math.cos(a)), sc(w, r * Math.sin(a)))), dir = add(sc(u, -Math.sin(a)), sc(w, Math.cos(a)));
+        const A = P(p1), B = P(add(p1, sc(dir, Math.sign(t) * 0.05))); const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+        ctx.fillStyle = C.raxis; ctx.beginPath(); ctx.moveTo(A[0] + 7 * ux, A[1] + 7 * uy); ctx.lineTo(A[0] - 4 * ux + 4 * uy, A[1] - 4 * uy - 4 * ux); ctx.lineTo(A[0] - 4 * ux - 4 * uy, A[1] - 4 * uy + 4 * ux); ctx.fill();
+        const m = add(c0, add(sc(u, r * 1.35 * Math.cos(t / 2)), sc(w, r * 1.35 * Math.sin(t / 2))));
+        label(m, 'θ', C.raxis, 0, 0, 'italic 700 15px IBM Plex Sans, sans-serif');
+      }
+    }
+    // highlighted direction cosine: the angle between new axis i and old axis j
+    if (st.hl && turnAxes) {
+      const [i, j] = st.hl, a = s.Q[i], b = E[j];
+      arrow([0, 0, 0], sc(a, Lax * 0.95), C.hl, 4, null, false); arrow([0, 0, 0], sc(b, Lax), C.hl, 4, null, false);
+      const m = arc(a, b, Lax * 0.42, C.hl, 3);
+      if (m) label(m, Math.round(Math.acos(Math.max(-1, Math.min(1, s.Q[i][j]))) * 180 / Math.PI) + '°', C.ink, 0, 0, '600 14px IBM Plex Mono, monospace');
+    }
+    // the vector, and its components along the axes it is measured in
+    const vdraw = turnAxes ? s.v : s.vnew;
+    if (st.box) {
+      // the box (a rectangle in 2D) whose edges are v's components along the highlighted axes (x'y'z' if neither); v is its diagonal
+      const onOld = st.fade === 'new', B = onOld ? E : s.Q, c = onOld ? s.v : s.vp, col = onOld ? C.axis : C.axisp;
+      const k = st.dim === 2 ? 2 : 3, a = [0, 1, 2].map(i => sc(B[i], i < k ? c[i] : 0));
+      const V = (i, j, m) => add(add(sc(a[0], i), sc(a[1], j)), sc(a[2], m));
+      const faces = k === 2 ? [[V(0,0,0), V(1,0,0), V(1,1,0), V(0,1,0)]] : [
+        [V(0,0,0), V(1,0,0), V(1,1,0), V(0,1,0)], [V(0,0,1), V(1,0,1), V(1,1,1), V(0,1,1)],
+        [V(0,0,0), V(1,0,0), V(1,0,1), V(0,0,1)], [V(0,1,0), V(1,1,0), V(1,1,1), V(0,1,1)],
+        [V(0,0,0), V(0,1,0), V(0,1,1), V(0,0,1)], [V(1,0,0), V(1,1,0), V(1,1,1), V(1,0,1)]];
+      ctx.fillStyle = col; ctx.globalAlpha = k === 2 ? 0.10 : 0.06;
+      for (const f of faces) { ctx.beginPath(); f.forEach((p, i) => { const A = P(p); i ? ctx.lineTo(A[0], A[1]) : ctx.moveTo(A[0], A[1]); }); ctx.closePath(); ctx.fill(); }
+      ctx.globalAlpha = 0.75; ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.setLineDash([4, 3]);
+      for (const f of faces) { ctx.beginPath(); f.forEach((p, i) => { const A = P(p); i ? ctx.lineTo(A[0], A[1]) : ctx.moveTo(A[0], A[1]); }); ctx.closePath(); ctx.stroke(); }
+      ctx.setLineDash([]);
+      // the three component edges from the origin, solid
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < k; i++) arrow([0, 0, 0], a[i], col, 2.2, null, false);
+    }
+    if (!turnAxes) { arrow([0, 0, 0], s.v, C.faint, 2.2, [6, 4]); label(sc(s.v, 1.1), 'v', C.muted, 0, 0, '700 16px IBM Plex Sans, sans-serif'); }
+    arrow([0, 0, 0], vdraw, C.vec, 3.2, null);
+    label(sc(vdraw, 1.1), turnAxes ? 'v' : 'v new', C.vec, 0, 0, '700 16px IBM Plex Sans, sans-serif');
+    // key
+    const items = turnAxes
+      ? [[C.axis, 'old axes x, y' + (st.dim === 3 ? ', z' : '')], [C.axisp, 'new axes x′, y′' + (st.dim === 3 ? ', z′' : '')], [C.vec, 'vector v (does not move)']]
+      : [[C.axis, 'axes x, y' + (st.dim === 3 ? ', z' : '') + ' (fixed)'], [C.faint, 'v before'], [C.vec, 'v turned by θ']];
+    if (st.dim === 3) items.push([C.raxis, 'rotation axis n']);
+    $('figkey').innerHTML = items.map(([c, t]) => `<span><i style="border-top-color:${c}"></i>${t}</span>`).join('');
+  }
+
+  // ---------- numbers ----------
+  const f = x => { const v = Math.abs(x) < 5e-4 ? 0 : x; return (v < 0 ? '−' : ' ') + Math.abs(v).toFixed(3); };
+  const fv = x => { const v = Math.abs(x) < 5e-4 ? 0 : x; return (v < 0 ? '−' : '') + Math.abs(v).toFixed(3); };
+  function panels() {
+    const s = state();
+    const nax = st.dim === 2 ? 2 : 3, names = ['x', 'y', 'z'];
+    $('thv').textContent = `${st.th}°`;
+    if (!s) { ['rsym', 'rnum', 'prod'].forEach(id => $(id).innerHTML = ''); ['w1', 'w2', 'w3'].forEach(id => $(id).textContent = ''); return; }
+    const thTxt = (Math.round(s.t * 1800 / Math.PI) / 10).toString().replace('-', '−');
+    const grid = (rows, center) => `<div class="col" style="grid-template-columns:repeat(${rows[0].length},auto);column-gap:14px;${center ? 'text-align:center' : ''}">${rows.map(r => r.map(x => `<span>${x}</span>`).join('')).join('')}</div>`;
+    // the matrix R that turns components in xyz into components in x'y'z' (its entries are the direction cosines)
+    const SYM = {
+      2: [['cos θ', 'sin θ'], ['−sin θ', 'cos θ']],
+      x: [['1', '0', '0'], ['0', 'cos θ', 'sin θ'], ['0', '−sin θ', 'cos θ']],
+      y: [['cos θ', '0', '−sin θ'], ['0', '1', '0'], ['sin θ', '0', 'cos θ']],
+      z: [['cos θ', 'sin θ', '0'], ['−sin θ', 'cos θ', '0'], ['0', '0', '1']] };
+    const symM = st.dim === 2 ? SYM[2] : SYM[st.ax];
+    if (symM) {
+      const about = st.dim === 2 ? 'Axes turned by θ in the x-y plane' : `Axes turned by θ about ${st.ax}`;
+      $('rsym').innerHTML = `<div class="small" style="margin:0 0 4px">${about}:</div><div class="mv"><span>R =</span>${grid(symM, true)}</div>`;
+    } else {
+      const nx = ['0', '−n<sub>z</sub>', 'n<sub>y</sub>'], ny = ['n<sub>z</sub>', '0', '−n<sub>x</sub>'], nz = ['−n<sub>y</sub>', 'n<sub>x</sub>', '0'];
+      $('rsym').innerHTML = `<div class="small" style="margin:0 0 4px">Axes turned by θ about the unit axis n (Rodrigues' formula, written for turning the axes):</div>` +
+        `<div class="mv"><span>R = cos θ I − sin θ [n]<sub>×</sub> + (1 − cos θ) n n<sup>T</sup>,</span><span>[n]<sub>×</sub> =</span>${grid([nx, ny, nz], true)}</div>`;
+    }
+    const nTxt = symM ? '' : `n = (${s.n.map(fv).join(', ')}), `;
+    $('rnum').innerHTML = `<div class="small" style="margin:0 0 4px">With ${nTxt}θ = ${thTxt}°:</div><div class="mv"><span>R =</span><div class="col" style="grid-template-columns:repeat(${nax},auto);column-gap:14px">` +
+      s.Q.slice(0, nax).map((r, i) => r.slice(0, nax).map((x, j) => `<span class="q" data-i="${i}" data-j="${j}" tabindex="0">${fv(x)}</span>`).join('')).join('') + `</div></div>`;
+    $('rnum').querySelectorAll('.q').forEach(el => {
+      const on = () => { st.hl = [+el.dataset.i, +el.dataset.j]; el.classList.add('on'); cosNote(); draw(); };
+      const off = () => { st.hl = null; el.classList.remove('on'); cosNote(); draw(); };
+      el.addEventListener('mouseenter', on); el.addEventListener('mouseleave', off); el.addEventListener('focus', on); el.addEventListener('blur', off);
+    });
+    const col = a => grid(a.slice(0, nax).map(x => [fv(x)]));
+    const M = s.Q.slice(0, nax).map(r => r.slice(0, nax).map(fv));
+    const vpN = names.slice(0, nax).map(n => [`v′<sub>${n}</sub>`]), vN = names.slice(0, nax).map(n => [`v<sub>${n}</sub>`]);
+    $('prod').innerHTML = `<div class="mv">${grid(vpN, true)}<span>=</span><span>R</span>${grid(vN, true)}<span>&emsp;so&emsp;</span>${col(s.vp)}<span>=</span>${grid(M)}${col(s.v)}</div>`;
+    ['w1', 'w2', 'w3'].forEach((id, k) => $(id).textContent = fv(s.vp[k]));
+    cosNote();
+  }
+  function cosNote() {}
+  function update() {
+    const nIn = st.dim === 3 && st.ax === 'n';
+    $('nIn').hidden = !nIn;
+    $('axisCtl').style.display = st.dim === 2 ? 'none' : '';
+    $('v3lab').style.display = st.dim === 2 ? 'none' : '';
+    $('w3lab').style.display = st.dim === 2 ? 'none' : '';
+    $('vlab').textContent = st.dim === 2 ? 'Vector v (components in xy)' : 'Vector v (components in xyz)';
+    $('vplab').textContent = st.dim === 2 ? 'Vector v (components in x′y′)' : 'Vector v (components in x′y′z′)';
+    $('boxlab').textContent = st.dim === 2 ? 'rectangle of v\'s components along the highlighted axes' : 'box of v\'s components along the highlighted axes';
+    $('fadeOld').textContent = st.dim === 2 ? 'xy' : 'xyz'; $('fadeNew').textContent = st.dim === 2 ? 'x′y′' : 'x′y′z′';
+    $('hint').style.display = st.dim === 2 ? 'none' : '';
+    cv.classList.toggle('drag', st.dim === 3);
+    $('dimnote').textContent = st.dim === 2 ? 'In 2D the axes turn in the x-y plane (about z).' : '';
+    const n = unit(st.n);
+    $('nnote').innerHTML = nIn ? (n ? `unit axis n = (${n.map(fv).join(', ')})` : 'n cannot be zero') : '';
+    panels(); draw();
+  }
+
+  // ---------- controls ----------
+  document.querySelectorAll('input[name=dim]').forEach(r => r.addEventListener('change', () => { st.dim = +r.value; st.hl = null; update(); }));
+  document.querySelectorAll('input[name=ax]').forEach(r => r.addEventListener('change', () => { st.ax = r.value; st.hl = null; update(); }));
+  document.querySelectorAll('input[name=fade]').forEach(r => r.addEventListener('change', () => { st.fade = r.value; draw(); }));
+  $('box').addEventListener('change', e => { st.box = e.target.checked; draw(); });
+  $('th').addEventListener('input', e => { st.th = +e.target.value; animT = null; update(); });
+  ['n1', 'n2', 'n3'].forEach((id, k) => $(id).addEventListener('input', e => { const x = parseFloat(e.target.value); st.n[k] = isFinite(x) ? x : 0; update(); }));
+  ['v1', 'v2', 'v3'].forEach((id, k) => $(id).addEventListener('input', e => { const x = parseFloat(e.target.value); st.v[k] = isFinite(x) ? x : 0; update(); }));
+  // tick marks every 15°, labels every 90° (the thumb is ~16 px wide, so its centre runs from 8 px to width − 8 px)
+  {
+    let h = '';
+    for (let a = -180; a <= 180; a += 15) {
+      const f = (a + 180) / 360, pos = `calc(8px + (100% - 16px) * ${f})`, major = a % 90 === 0;
+      h += `<i class="${major || a % 45 === 0 ? 'major' : ''}" style="left:${pos}"></i>`;
+      if (major) h += `<b style="left:${pos}">${a < 0 ? '−' + (-a) : a}°</b>`;
+    }
+    $('ticks').innerHTML = h;
+  }
+  // back to zero: the new axes coincide with the old ones
+  $('zero').addEventListener('click', () => { st.th = 0; $('th').value = 0; st.hl = null; update(); });
+  // drag to turn the 3D view
+  const ptr = { on: false, x: 0, y: 0 };
+  cv.addEventListener('pointerdown', e => { if (st.dim !== 3) return; ptr.on = true; ptr.x = e.clientX; ptr.y = e.clientY; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (!ptr.on) return;
+    cam.az -= (e.clientX - ptr.x) * 0.008; cam.el = Math.max(-1.45, Math.min(1.45, cam.el + (e.clientY - ptr.y) * 0.008));
+    ptr.x = e.clientX; ptr.y = e.clientY; draw();
+  });
+  const up = () => { ptr.on = false; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+  readColors();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); draw(); });
+  new MutationObserver(() => { readColors(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new ResizeObserver(fit).observe(cv);
+  update(); fit();
+  window.__rot = { st, state, cam };
+})();
+</script>
+</body>
+</html>
