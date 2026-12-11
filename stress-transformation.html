@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stress Transformation · MANE 1010</title>
+<meta name="description" content="Enter a 3×3 stress matrix and see it on a stress cube, then choose new axes i′, j′, k′ and see the direction-cosine matrix Q, the transformed stress matrix σ′ = Q σ Qᵀ and the rotated cube.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: drafting sheet, as the other MANE 1010 models. Header; the stress cube with its controls; then Q and the new stress matrix. */
+:root{
+  --paper:#f7f9fb; --sheet:#ffffff; --ink:#18232e; --muted:#5a6876; --rule:#d8e0e7;
+  --grid:rgba(47,111,159,.07); --link:#2f6f9f; --link-ink:#ffffff;
+  --fig-bg:#fbfcfd; --axis:#18232e; --axisp:#2f6f9f; --vec:#b3102b; --vecp:#d46a1f; --raxis:#7a4fb0; --hl:#e0a400; --faint:#aab4be; --sn:#b3102b; --ss:#1f8a4c;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11171d; --sheet:#182029; --ink:#e4eaf0; --muted:#9aa8b5; --rule:#2c3946;
+    --grid:rgba(120,170,210,.06); --link:#7fb6e0; --link-ink:#0f161c;
+    --fig-bg:#141b22; --axis:#e4eaf0; --axisp:#7fb6e0; --vec:#ff6b7d; --vecp:#f0a35e; --raxis:#c9a2ff; --hl:#ffd24d; --faint:#4b5866; --sn:#ff6b7d; --ss:#5fd08f;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11171d; --sheet:#182029; --ink:#e4eaf0; --muted:#9aa8b5; --rule:#2c3946;
+  --grid:rgba(120,170,210,.06); --link:#7fb6e0; --link-ink:#0f161c;
+  --fig-bg:#141b22; --axis:#e4eaf0; --axisp:#7fb6e0; --vec:#ff6b7d; --vecp:#f0a35e; --raxis:#c9a2ff; --hl:#ffd24d; --faint:#4b5866; --sn:#ff6b7d; --ss:#5fd08f;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;color:var(--ink);font:16px/1.6 var(--body);background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));padding-block:28px 40px}
+a{color:var(--link)}
+.home{font:500 14px var(--mono);letter-spacing:.04em;text-decoration:none}
+.home:hover{text-decoration:underline}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 18px}
+header{display:grid;gap:8px;padding:18px 0 22px;border-bottom:2px solid var(--ink)}
+h1{margin:0;font:700 clamp(30px,5vw,46px)/1.08 var(--display);text-wrap:balance}
+.lede{margin:0;max-width:78ch;color:var(--muted)}
+sub,sup{font-size:.72em}
+
+.sim{margin-top:28px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px 18px 18px}
+.figwrap{position:relative}
+canvas{display:block;width:100%;height:clamp(360px,54vw,520px);background:var(--fig-bg);border:1px solid var(--rule);border-radius:6px;touch-action:none}
+canvas.drag{cursor:grab} canvas.drag:active{cursor:grabbing}
+.figkey{position:absolute;left:10px;top:8px;display:grid;gap:2px;font-size:13px;color:var(--muted);pointer-events:none;background:color-mix(in srgb,var(--fig-bg) 85%,transparent);padding:4px 8px;border-radius:4px}
+.figkey i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:7px}
+.hint{position:absolute;right:10px;bottom:8px;font-size:12.5px;color:var(--muted);pointer-events:none}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;margin-top:16px}
+.ctl > label,.ctl > .lab{display:flex;justify-content:space-between;gap:8px;font-size:14.5px;color:var(--muted);margin-bottom:4px}
+.ctl output{color:var(--ink);font:500 14px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl input[type=range]{width:100%;accent-color:var(--link)}
+.seg{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--rule);border-radius:6px;overflow:hidden;width:fit-content;max-width:100%}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;padding:6px 13px;font:600 14px var(--body);cursor:pointer;border-right:1px solid var(--rule);color:var(--ink)}
+.seg label:last-child span{border-right:0}
+.seg input:checked + span{background:var(--link);color:var(--link-ink)}
+.seg input:focus-visible + span{outline:2px solid var(--link);outline-offset:-2px}
+.trip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trip label{display:grid;gap:2px;font:500 13px var(--mono);color:var(--muted)}
+.num{width:100%;font:500 14.5px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--sheet);color:var(--ink)}
+.num:focus-visible,button:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+.num.out{display:block;background:transparent;border-style:dashed;color:var(--axisp)}
+.small{font-size:13px;color:var(--muted);margin:4px 0 0}
+.ticks{position:relative;height:26px;margin:0 0 2px}
+.ticks i{position:absolute;top:0;width:1px;height:6px;background:var(--muted)}
+.ticks i.major{height:9px;width:1.5px}
+.ticks b{position:absolute;top:10px;transform:translateX(-50%);font:500 11.5px var(--mono);color:var(--muted);font-weight:500;white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:16px;align-items:center}
+button{font:600 14.5px var(--body);border-radius:6px;padding:8px 15px;cursor:pointer;border:1px solid var(--rule);background:var(--sheet);color:var(--ink)}
+button:hover{border-color:var(--link)}
+button.primary{background:var(--link);border-color:var(--link);color:var(--link-ink)}
+.check{display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--muted);cursor:pointer}
+.check input{accent-color:var(--link);width:16px;height:16px;margin:0}
+
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:20px}
+.panel{border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-width:0}
+.panel h2{margin:0 0 8px;font:600 15px/1.3 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mat{border-collapse:collapse;font:500 14.5px var(--mono);font-variant-numeric:tabular-nums}
+.mat th{font:500 13px var(--mono);color:var(--muted);padding:2px 8px;text-align:center}
+.mat td{padding:4px 10px;text-align:right;border-radius:4px}
+.mat td.q{cursor:default}
+.q{border-radius:3px;padding:0 2px;cursor:default}
+.q:hover,.q.on,.mat td.q:hover,.mat td.q.on{background:color-mix(in srgb,var(--hl) 28%,transparent)}
+.brk{border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
+.eq{font:500 14px/1.8 var(--mono);font-variant-numeric:tabular-nums;overflow-x:auto}
+.mv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:500 14.5px var(--mono)}
+.col{display:grid;gap:2px;padding:4px 8px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.cosnote{font-size:13.5px;color:var(--muted);margin:8px 0 0;min-height:2.6em}
+.why{margin-top:24px}
+.why h2{font:600 16px/1.3 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.why ol{margin:0;padding-left:22px;display:grid;gap:4px;max-width:90ch}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--rule);color:var(--muted);font-size:13.5px}
+@media (max-width:560px){ .figkey{font-size:12px} .hint{display:none} }
+
+.sig{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px 8px;align-items:center;max-width:340px}
+.sig .h{font:500 13px var(--mono);color:var(--muted);text-align:center}
+.sig .num[readonly]{border-style:dashed;color:var(--muted);background:transparent}
+.vrow{display:grid;grid-template-columns:2.2em repeat(3,minmax(0,1fr));gap:6px 8px;align-items:center;max-width:360px}
+.vrow span{font:500 14px var(--mono);color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btns button{padding:6px 12px;font-size:13.5px}
+.warn{color:var(--sn);font-size:13px;margin:6px 0 0;min-height:1.2em}
+.ctl > label.check{justify-content:flex-start}
+.mats{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="crumbs" aria-label="Course and group"><a class="home" href="./">← MANE 1010</a><a class="home" href="https://yunfengshi.github.io/ShiGroup/">Shi Group</a></nav>
+  <header>
+    <h1>Stress Transformation</h1>
+    <p class="lede">The state of stress at a point is one 3×3 matrix σ, but its components depend on the axes. On a small cube aligned with the axes, σ<sub>ii</sub> are the normal stresses on its faces and σ<sub>ij</sub> (i ≠ j) the shear stresses. Choose new axes i′, j′, k′: the same stress acts on a rotated cube, with components σ′ = Q σ Q<sup>T</sup>, where the rows of Q are i′, j′, k′ written in x, y, z.</p>
+  </header>
+
+  <section class="sim">
+    <div class="figwrap">
+      <canvas id="fig" class="drag" aria-label="Stress cubes for the original and the new axes, with arrows for the stress components on their faces"></canvas>
+      <div class="figkey" id="figkey"></div>
+      <div class="hint">drag to turn the view</div>
+    </div>
+
+    <div class="controls">
+      <div class="ctl">
+        <div class="lab">Stress matrix σ in xyz (MPa)</div>
+        <div class="sig" id="sigIn"></div>
+        <p class="small">σ is symmetric: change an entry above the diagonal and its mirror follows.</p>
+      </div>
+      <div class="ctl">
+        <div class="lab">New axes, written in x, y, z</div>
+        <div class="vrow"><span>i′</span><input class="num" id="a0" type="number" step="0.1"><input class="num" id="a1" type="number" step="0.1"><input class="num" id="a2" type="number" step="0.1"></div>
+        <div class="vrow" style="margin-top:6px"><span>j′</span><input class="num" id="b0" type="number" step="0.1"><input class="num" id="b1" type="number" step="0.1"><input class="num" id="b2" type="number" step="0.1"></div>
+        <div class="vrow" style="margin-top:6px"><span>k′</span><output class="num out" id="c0"></output><output class="num out" id="c1"></output><output class="num out" id="c2"></output></div>
+        <p class="small">i′ is made unit length, j′ is made perpendicular to it, and k′ = i′ × j′ keeps the axes right-handed.</p>
+        <p class="warn" id="warn"></p>
+        <div class="btns">
+          <button type="button" data-preset="same">Same as xyz</button>
+          <button type="button" data-preset="z30">30° about z</button>
+          <button type="button" data-preset="x45">45° about x</button>
+          <button type="button" data-preset="principal">Principal axes</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <div class="lab">Highlight</div>
+        <div class="seg" role="radiogroup" aria-label="Highlight a system">
+          <label><input type="radio" name="hl" value="none"><span>both</span></label>
+          <label><input type="radio" name="hl" value="old"><span>xyz cube</span></label>
+          <label><input type="radio" name="hl" value="new" checked><span>x′y′z′ cube</span></label>
+        </div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="labels" checked> label the stress components</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="back"> arrows on the hidden faces too</label>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px">
+      <h2>Direction cosines and the new stress matrix</h2>
+      <div class="mats" id="mats"></div>
+      <p class="small" id="note" style="margin-top:10px"></p>
+    </div>
+  </section>
+
+  <footer>MANE 1010 · Essence of Engineering Mechanics · Rensselaer Polytechnic Institute</footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const st = {
+    s: [[80, 30, -10], [30, -40, 0], [-10, 0, 20]],
+    a: [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), 0], b: [-Math.sin(Math.PI / 6), Math.cos(Math.PI / 6), 0],
+    hl: 'new', labels: true, back: false };
+  const cam = { az: 0.72, el: 0.45 };
+
+  // ---------- vectors and matrices ----------
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const add = (a, b) => a.map((c, i) => c + b[i]), sc = (a, k) => a.map(c => c * k);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = a => Math.hypot(...a);
+  const T = M => M[0].map((_, j) => M.map(r => r[j]));
+  const mm = (A, B) => A.map(r => B[0].map((_, j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+  // the new axes from what was typed: i' normalized, j' made perpendicular to i' (Gram-Schmidt), k' = i' x j'
+  function axes() {
+    const la = norm(st.a); if (la < 1e-9) return { err: 'i′ cannot be zero.' };
+    const i = sc(st.a, 1 / la);
+    let j = add(st.b, sc(i, -dot(st.b, i))); const lj = norm(j);
+    if (lj < 1e-9) return { err: 'j′ cannot be parallel to i′.' };
+    j = sc(j, 1 / lj);
+    const k = cross(i, j);
+    const lb = norm(st.b), adjusted = Math.abs(la - 1) > 1e-3 || Math.abs(lb - 1) > 1e-3 || Math.abs(dot(st.a, st.b)) / (la * lb) > 1e-3;
+    return { Q: [i, j, k], adjusted };
+  }
+  // Jacobi eigen-solver for the symmetric 3x3 stress matrix: principal stresses and directions
+  function eig(S) {
+    const A = S.map(r => r.slice()), V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    for (let sweep = 0; sweep < 50; sweep++) {
+      let off = Math.abs(A[0][1]) + Math.abs(A[0][2]) + Math.abs(A[1][2]); if (off < 1e-12) break;
+      for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+        if (Math.abs(A[p][q]) < 1e-15) continue;
+        const th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(th), s = Math.sin(th);
+        for (let k = 0; k < 3; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+        for (let k = 0; k < 3; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+        for (let k = 0; k < 3; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+      }
+    }
+    const vals = [0, 1, 2].map(i => ({ l: A[i][i], v: [V[0][i], V[1][i], V[2][i]] })).sort((x, y) => y.l - x.l);
+    return vals;
+  }
+
+  // ---------- stress input grid ----------
+  const NAMES = ['x', 'y', 'z'];
+  {
+    let h = '<span></span>' + NAMES.map(n => `<span class="h">${n}</span>`).join('');
+    for (let i = 0; i < 3; i++) {
+      h += `<span class="h">${NAMES[i]}</span>`;
+      for (let j = 0; j < 3; j++) h += `<input class="num" id="s${i}${j}" type="number" step="5" aria-label="sigma ${NAMES[i]}${NAMES[j]}"${j < i ? ' readonly tabindex="-1"' : ''}>`;
+    }
+    $('sigIn').innerHTML = h;
+  }
+  const fmt3 = x => { const v = Math.abs(x) < 5e-4 ? 0 : x; return (v < 0 ? '−' : '') + Math.abs(v).toFixed(3); };
+  const fmt = x => { const v = Math.abs(x) < 5e-4 ? 0 : x; return (v < 0 ? '−' : '') + Math.abs(v).toFixed(Math.abs(v) >= 100 ? 1 : 2); };
+  function syncInputs() {
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const el = $(`s${i}${j}`); if (document.activeElement !== el) el.value = +st.s[i][j].toFixed(4); }
+    ['a', 'b'].forEach(k => st[k].forEach((x, i) => { const el = $(k + i); if (document.activeElement !== el) el.value = +x.toFixed(4); }));
+  }
+
+  // ---------- drawing ----------
+  const cv = $('fig'), ctx = cv.getContext('2d');
+  let C = {}, W = 0, H = 0, dpr = 1, S = 1, OX = 0, OY = 0;
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement), g = k => cs.getPropertyValue(k).trim();
+    C = { ink: g('--ink'), muted: g('--muted'), axis: g('--axis'), axisp: g('--axisp'), sn: g('--sn'), ss: g('--ss'), bg: g('--fig-bg'), faint: g('--faint') };
+  }
+  function fit() { dpr = Math.min(window.devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); draw(); }
+  function P(p) {
+    const ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
+    return [OX + S * (-sa * p[0] + ca * p[1]), OY - S * (-se * ca * p[0] - se * sa * p[1] + ce * p[2]), ce * ca * p[0] + ce * sa * p[1] + se * p[2]];
+  }
+  const viewDir = () => [Math.cos(cam.el) * Math.cos(cam.az), Math.cos(cam.el) * Math.sin(cam.az), Math.sin(cam.el)];
+  function arrow(a, b, col, w, dash, head = true) {
+    const A = P(a), B = P(b);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.setLineDash([]);
+    if (!head) return;
+    const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); if (L < 4) return;
+    const ux = dx / L, uy = dy / L, h = Math.min(6 + w * 2, L * 0.6), k = 0.45;
+    ctx.beginPath(); ctx.moveTo(B[0], B[1]); ctx.lineTo(B[0] - h * ux + h * k * uy, B[1] - h * uy - h * k * ux); ctx.lineTo(B[0] - h * ux - h * k * uy, B[1] - h * uy + h * k * ux); ctx.closePath(); ctx.fill();
+  }
+  function text(p, t, col, dx = 0, dy = 0, font) {
+    const A = P(p); ctx.font = font || '600 14px IBM Plex Sans, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(t).width;
+    ctx.fillStyle = C.bg; ctx.globalAlpha *= 0.8; ctx.fillRect(A[0] + dx - w / 2 - 2, A[1] + dy - 8, w + 4, 16); ctx.globalAlpha /= 0.8;
+    ctx.fillStyle = col; ctx.fillText(t, A[0] + dx, A[1] + dy);
+  }
+  // one stress cube: half-size h, axes E (rows), stress components M in those axes
+  let labelsToDraw = [];
+  function labelBlocks() {
+    ctx.font = '600 12px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (const B of labelsToDraw) {
+      // put the block just beyond the end of the face's normal-stress arrow, on the side away from the cube
+      // each line is σ with a subscript, then " = value"
+      const F0 = '600 13px IBM Plex Mono, monospace', F1 = '600 10px IBM Plex Mono, monospace';
+      const lw = l => { ctx.font = F0; const a = ctx.measureText(l[0]).width, c = ctx.measureText(l[2]).width; ctx.font = F1; return a + ctx.measureText(l[1]).width + c + 1; };
+      const A = P(B.tip), O = P(B.base), w = Math.max(...B.lines.map(lw)) + 10, hgt = B.lines.length * 17 + 6;
+      let dx = A[0] - O[0], dy = A[1] - O[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      if (dl < 2) { dx = 0; dy = -1; }
+      const reach = Math.abs(dx) * w / 2 + Math.abs(dy) * hgt / 2 + 8;
+      let x = A[0] + dx * reach - w / 2, y = A[1] + dy * reach - hgt / 2;
+      x = Math.max(4, Math.min(W - w - 4, x)); y = Math.max(4, Math.min(H - hgt - 4, y));
+      ctx.globalAlpha = B.alpha * 0.9; ctx.fillStyle = C.bg; ctx.fillRect(x, y, w, hgt);
+      ctx.globalAlpha = B.alpha; ctx.strokeStyle = C.faint; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, hgt - 1);
+      B.lines.forEach((l, i) => {
+        const yy = y + 11 + i * 17; let xx = x + 5; ctx.fillStyle = l[3];
+        ctx.font = F0; ctx.fillText(l[0], xx, yy); xx += ctx.measureText(l[0]).width;
+        ctx.font = F1; ctx.fillText(l[1], xx, yy + 4); xx += ctx.measureText(l[1]).width + 1;
+        ctx.font = F0; ctx.fillText(l[2], xx, yy);
+      });
+    }
+    ctx.globalAlpha = 1; labelsToDraw = [];
+  }
+  function cube(E, M, edgeCol, alpha, primed, h, smax) {
+    const V = (a, b, c) => add(add(sc(E[0], a * h), sc(E[1], b * h)), sc(E[2], c * h));
+    const vd = viewDir(), L = 1.05 * h;
+    // faces: normal +/- E[f]
+    const faces = [];
+    for (let f = 0; f < 3; f++) for (const sgn of [1, -1]) {
+      const n = sc(E[f], sgn), u = (f + 1) % 3, w = (f + 2) % 3;
+      const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([p, q]) => { const c = [0, 0, 0]; c[f] = sgn; c[u] = p; c[w] = q; return V(...c); });
+      faces.push({ f, sgn, n, u, w, corners, front: dot(n, vd) > 0, depth: P(sc(n, h))[2] });
+    }
+    faces.sort((A, B) => A.depth - B.depth);
+    ctx.globalAlpha = alpha;
+    for (const F of faces) {
+      // face
+      ctx.beginPath(); F.corners.forEach((c, i) => { const A = P(c); i ? ctx.lineTo(A[0], A[1]) : ctx.moveTo(A[0], A[1]); }); ctx.closePath();
+      ctx.fillStyle = edgeCol; ctx.globalAlpha = alpha * (F.front ? 0.10 : 0.05); ctx.fill();
+      ctx.globalAlpha = alpha; ctx.strokeStyle = edgeCol; ctx.lineWidth = F.front ? 1.6 : 1; ctx.setLineDash(F.front ? [] : [4, 4]); ctx.stroke(); ctx.setLineDash([]);
+      if (!F.front && !st.back) continue;
+      // stress arrows on this face: traction component k = sign * M[f][k] along E[k]
+      const ctr = sc(F.n, h), nm = NAMES;
+      const pr = primed ? '′' : '';
+      if (st.labels && F.front) {
+        // one block of three components per visible face, just outside it: normal first, then the two shears
+        const lines = [F.f, F.u, F.w].sort((a, b) => (a === F.f ? -1 : b === F.f ? 1 : a - b)).map(k => ['σ', `${nm[F.f]}${pr}${nm[k]}${pr}`, ` = ${fmt(M[F.f][k])}`, k === F.f ? C.sn : C.ss]);
+        const nlen = L * Math.min(1, Math.abs(M[F.f][F.f]) / smax) * 0.95 + L * 0.12;
+        labelsToDraw.push({ tip: sc(F.n, h + nlen), base: sc(F.n, h), lines, alpha });
+      }
+      for (const k of [F.f, F.u, F.w]) {
+        const val = M[F.f][k]; if (Math.abs(val) < 1e-9 * smax) continue;
+        const len = L * Math.min(1, Math.abs(val) / smax) * 0.95 + L * 0.12, dir = sc(E[k], F.sgn * Math.sign(val));
+        let start = ctr;
+        if (k === F.f && val < 0) start = add(ctr, sc(dir, -len));     // compression: arrow points into the face
+        const end = add(start, sc(dir, len)), col = k === F.f ? C.sn : C.ss;
+        ctx.globalAlpha = alpha * (F.front ? 1 : 0.55);
+        arrow(start, end, col, k === F.f ? 2.8 : 2.4, null);
+        ctx.globalAlpha = alpha;
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function draw() {
+    if (!W) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const A = axes();
+    S = Math.min(W, H) * 0.21; OX = W / 2; OY = H / 2 + H * 0.02;
+    const E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], h = 0.8, Lax = 2.6;
+    const smax = Math.max(1e-9, ...st.s.flat().map(Math.abs));
+    const fadeOld = st.hl === 'new', fadeNew = st.hl === 'old', FA = 0.12;
+    // axes
+    ctx.globalAlpha = fadeOld ? FA : 1;
+    for (let i = 0; i < 3; i++) { arrow(sc(E[i], h * 1.02), sc(E[i], Lax), C.axis, 1.6, null); text(sc(E[i], Lax + 0.18), NAMES[i], C.axis); }
+    if (A.Q) {
+      ctx.globalAlpha = fadeNew ? FA : 1;
+      for (let i = 0; i < 3; i++) { arrow(sc(A.Q[i], h * 1.02), sc(A.Q[i], Lax * 0.95), C.axisp, 2, null); text(sc(A.Q[i], Lax * 0.95 + 0.2), NAMES[i] + '′', C.axisp); }
+    }
+    ctx.globalAlpha = 1;
+    // cubes: the faded one first
+    const sp = A.Q ? mm(mm(A.Q, st.s), T(A.Q)) : null;
+    const drawOld = () => cube(E, st.s, C.axis, fadeOld ? FA : 1, false, h, smax);
+    const drawNew = () => { if (sp) cube(A.Q, sp, C.axisp, fadeNew ? FA : 1, true, h, smax); };
+    if (st.hl === 'old') { drawNew(); labelsToDraw = labelsToDraw.filter(b => b.alpha > 0.5); drawOld(); } else { drawOld(); labelsToDraw = labelsToDraw.filter(b => b.alpha > 0.5); drawNew(); }
+    labelsToDraw = labelsToDraw.filter(b => b.alpha > 0.5);
+    labelBlocks();
+    const items = [[C.axis, 'xyz and its cube'], [C.axisp, 'x′y′z′ and its cube'], [C.sn, 'normal stress (out = tension)'], [C.ss, 'shear stress']];
+    $('figkey').innerHTML = items.map(([c, t]) => `<span><i style="border-top-color:${c}"></i>${t}</span>`).join('');
+  }
+
+  // ---------- matrices panel ----------
+  const grid = (rows, rl, cl, f = fmt) => {
+    let h = `<table class="mat"><tr><th></th>${cl.map(c => `<th>${c}</th>`).join('')}</tr>`;
+    rows.forEach((r, i) => { h += `<tr><th>${rl[i]}</th>${r.map(x => `<td>${f(x)}</td>`).join('')}</tr>`; });
+    return h + '</table>';
+  };
+  function panel() {
+    const A = axes();
+    $('warn').textContent = A.err || (A.adjusted ? 'Your i′, j′ were not unit length or not perpendicular; the axes used are shown in the figure and in Q below.' : '');
+    for (let i = 0; i < 3; i++) $('c' + i).textContent = A.Q ? fmt3(A.Q[2][i]) : '';
+    for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) $(`s${i}${j}`).value = +st.s[j][i].toFixed(4);
+    if (!A.Q) { $('mats').innerHTML = ''; $('note').textContent = ''; return; }
+    const sp = mm(mm(A.Q, st.s), T(A.Q)), P1 = ['x′', 'y′', 'z′'];
+    $('mats').innerHTML =
+      `<div class="mv"><span>Q =</span>${grid(A.Q, ['i′', 'j′', 'k′'], ['x', 'y', 'z'], fmt3)}</div>` +
+      `<div class="mv"><span>σ =</span>${grid(st.s, NAMES, NAMES)}</div>` +
+      `<div class="mv"><span>σ′ = Q σ Q<sup>T</sup> =</span>${grid(sp, P1, P1)}</div>`;
+    const tr = st.s[0][0] + st.s[1][1] + st.s[2][2], trp = sp[0][0] + sp[1][1] + sp[2][2];
+    const pr = eig(st.s).map(e => fmt(e.l)).join(', ');
+    $('note').innerHTML = `Q<sub>ij</sub> is the cosine of the angle between new axis i and old axis j. Units MPa. The sum of the normal stresses does not change: σ<sub>xx</sub> + σ<sub>yy</sub> + σ<sub>zz</sub> = ${fmt(tr)} = σ<sub>x′x′</sub> + σ<sub>y′y′</sub> + σ<sub>z′z′</sub>. Principal stresses: ${pr}.`;
+  }
+  function update() { syncInputs(); panel(); draw(); }
+
+  // ---------- controls ----------
+  for (let i = 0; i < 3; i++) for (let j = i; j < 3; j++) $(`s${i}${j}`).addEventListener('input', e => { const x = parseFloat(e.target.value); st.s[i][j] = st.s[j][i] = isFinite(x) ? x : 0; panel(); draw(); });
+  ['a', 'b'].forEach(k => [0, 1, 2].forEach(i => $(k + i).addEventListener('input', e => { const x = parseFloat(e.target.value); st[k][i] = isFinite(x) ? x : 0; panel(); draw(); })));
+  document.querySelectorAll('[data-preset]').forEach(bt => bt.addEventListener('click', () => {
+    const p = bt.dataset.preset, c30 = Math.cos(Math.PI / 6), s30 = 0.5, r = Math.SQRT1_2;
+    if (p === 'same') { st.a = [1, 0, 0]; st.b = [0, 1, 0]; }
+    if (p === 'z30') { st.a = [c30, s30, 0]; st.b = [-s30, c30, 0]; }
+    if (p === 'x45') { st.a = [1, 0, 0]; st.b = [0, r, r]; }
+    if (p === 'principal') {
+      // eigenvectors, each flipped so its largest component is positive (k' = i' x j' then follows)
+      const e = eig(st.s), pos = v => { const m = v.reduce((a, c) => Math.abs(c) > Math.abs(a) ? c : a, 0); return m < 0 ? sc(v, -1) : v; };
+      st.a = pos(e[0].v); st.b = pos(e[1].v);
+    }
+    update();
+  }));
+  document.querySelectorAll('input[name=hl]').forEach(r => r.addEventListener('change', () => { st.hl = r.value; draw(); }));
+  $('labels').addEventListener('change', e => { st.labels = e.target.checked; draw(); });
+  $('back').addEventListener('change', e => { st.back = e.target.checked; draw(); });
+  const ptr = { on: false, x: 0, y: 0 };
+  cv.addEventListener('pointerdown', e => { ptr.on = true; ptr.x = e.clientX; ptr.y = e.clientY; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!ptr.on) return; cam.az -= (e.clientX - ptr.x) * 0.008; cam.el = Math.max(-1.45, Math.min(1.45, cam.el + (e.clientY - ptr.y) * 0.008)); ptr.x = e.clientX; ptr.y = e.clientY; draw(); });
+  const up = () => { ptr.on = false; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+  readColors();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); draw(); });
+  new MutationObserver(() => { readColors(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new ResizeObserver(fit).observe(cv);
+  update(); fit();
+  window.__stress = { st, axes, eig, cam };
+})();
+</script>
+</body>
+</html>
